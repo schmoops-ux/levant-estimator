@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Levant Outdoors — Estimator Widget</title>
+<style>
+  :root {
+    --brown:#3c2415;--brown-mid:#5a3520;--brown-pale:#f5ede6;
+    --green:#6ba542;--green-dark:#4d7a2e;--green-pale:#eef5e8;
+    --stone:#f5f2ec;--stone-mid:#e5e0d6;
+    --text:#1a1a1a;--text-mid:#4a4a4a;--text-light:#7a7a7a;
+    --white:#ffffff;--radius:12px;--radius-sm:8px;
+    --danger:#c0392b;--danger-pale:#fdf0ee;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--stone);color:var(--text);min-height:100vh}
+  .container{max-width:520px;margin:0 auto;padding:20px 16px 80px}
+  .step{display:none}.step.active{display:block}
+  .step-indicator{display:flex;align-items:center;gap:6px;margin-bottom:24px}
+  .step-dot{width:8px;height:8px;border-radius:50%;background:var(--stone-mid);transition:background .2s}
+  .step-dot.done{background:var(--green)}.step-dot.active{background:var(--brown);width:24px;border-radius:4px}
+  .question{font-size:22px;font-weight:700;color:var(--brown);line-height:1.25;margin-bottom:6px}
+  .question-sub{font-size:14px;color:var(--text-light);margin-bottom:24px;line-height:1.5}
+  .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:28px}
+  .mode-btn{padding:20px 16px;background:var(--white);border:2px solid var(--stone-mid);border-radius:var(--radius);cursor:pointer;text-align:left;transition:all .15s}
+  .mode-btn.new:hover{border-color:var(--green);background:var(--green-pale)}
+  .mode-btn.existing:hover{border-color:var(--brown);background:var(--brown-pale)}
+  .mode-icon{font-size:24px;margin-bottom:8px}
+  .mode-title{font-size:15px;font-weight:700;color:var(--brown);margin-bottom:3px}
+  .mode-desc{font-size:12px;color:var(--text-light);line-height:1.4}
+  .field-group{margin-bottom:14px}
+  .field-label{font-size:12px;font-weight:600;color:var(--text-mid);margin-bottom:5px}
+  .field-input{width:100%;padding:12px 14px;background:var(--white);border:1.5px solid var(--stone-mid);border-radius:var(--radius-sm);font-size:15px;color:var(--text);outline:none;transition:border-color .15s}
+  .field-input:focus{border-color:var(--green)}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .search-wrap{position:relative;margin-bottom:10px}
+  .search-input{width:100%;padding:12px 14px;background:var(--white);border:1.5px solid var(--stone-mid);border-radius:var(--radius-sm);font-size:15px;color:var(--text);outline:none;transition:border-color .15s}
+  .search-input:focus{border-color:var(--brown)}
+  .search-btn{width:100%;padding:13px;background:var(--brown);color:var(--white);border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  .search-results{background:var(--white);border:1.5px solid var(--stone-mid);border-radius:var(--radius-sm);overflow:hidden;margin-bottom:14px;max-height:200px;overflow-y:auto}
+  .search-result-item{padding:12px 14px;border-bottom:1px solid var(--stone);cursor:pointer;transition:background .1s}
+  .search-result-item:last-child{border-bottom:none}
+  .search-result-item:hover{background:var(--brown-pale)}
+  .search-result-name{font-size:14px;font-weight:600;color:var(--brown)}
+  .search-result-detail{font-size:12px;color:var(--text-light);margin-top:2px}
+  .search-empty{padding:16px;text-align:center;font-size:14px;color:var(--text-light)}
+  .selected-lead-card{background:var(--green-pale);border:2px solid var(--green);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:16px;display:none}
+  .selected-lead-name{font-size:14px;font-weight:700;color:var(--brown)}
+  .selected-lead-detail{font-size:12px;color:var(--green-dark);margin-top:2px}
+  .change-lead{background:none;border:none;font-size:12px;color:var(--text-light);cursor:pointer;margin-top:4px;text-decoration:underline}
+  .area-input-wrap{display:flex;align-items:center;background:var(--white);border:2px solid var(--stone-mid);border-radius:var(--radius);overflow:hidden;margin-bottom:12px;transition:border-color .15s}
+  .area-input-wrap:focus-within{border-color:var(--green)}
+  .area-input{flex:1;border:none;outline:none;font-size:32px;font-weight:700;color:var(--brown);padding:16px;background:transparent;width:100%}
+  .area-unit{font-size:16px;font-weight:500;color:var(--text-light);padding:0 16px 0 0;flex-shrink:0}
+  .area-presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:28px}
+  .preset-btn{padding:10px 4px;background:var(--white);border:1.5px solid var(--stone-mid);border-radius:var(--radius-sm);font-size:12px;color:var(--text-mid);cursor:pointer;text-align:center;transition:all .15s;line-height:1.3}
+  .preset-btn.selected{border-color:var(--green);background:var(--green-pale);color:var(--green-dark);font-weight:600}
+  .preset-label{font-size:10px;color:var(--text-light);display:block;margin-top:2px}
+  .preset-btn.selected .preset-label{color:var(--green)}
+  .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:28px}
+  .cat-btn{padding:0;background:var(--white);border:2px solid var(--stone-mid);border-radius:var(--radius);cursor:pointer;text-align:left;transition:all .15s;overflow:hidden;display:flex;flex-direction:column;min-height:160px}
+  .cat-btn:active{transform:scale(.97)}
+  .cat-btn.selected{border-color:var(--green)}
+  .cat-img{width:100%;height:110px;background-size:cover;background-position:center;transition:transform .3s;background-color:var(--stone-mid)}
+  .cat-btn:hover .cat-img{transform:scale(1.04)}
+  .cat-btn.selected .cat-img{filter:brightness(.9)}
+  .cat-footer{padding:10px 12px;display:flex;align-items:center;gap:8px;background:var(--white);transition:background .15s;flex:1}
+  .cat-btn.selected .cat-footer{background:var(--green-pale)}
+  .cat-name{font-size:13px;font-weight:600;color:var(--text);line-height:1.2;flex:1}
+  .cat-btn.selected .cat-name{color:var(--brown)}
+  .cat-check{width:18px;height:18px;border-radius:50%;border:2px solid var(--stone-mid);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s}
+  .cat-btn.selected .cat-check{background:var(--green);border-color:var(--green)}
+  .cat-check-inner{width:6px;height:6px;border-radius:50%;background:var(--white);opacity:0;transition:opacity .15s}
+  .cat-btn.selected .cat-check-inner{opacity:1}
+  .cat-count-note{font-size:13px;color:var(--text-light);margin-bottom:16px;min-height:18px}
+  .cat-count-note span{color:var(--green-dark);font-weight:600}
+  .next-btn{width:100%;padding:17px;background:var(--brown);color:var(--white);border:none;border-radius:var(--radius);font-size:16px;font-weight:600;cursor:pointer;transition:background .15s,transform .1s}
+  .next-btn:active{transform:scale(.98)}
+  .next-btn:disabled{background:var(--stone-mid);color:var(--text-light);cursor:not-allowed;transform:none}
+  .back-btn{background:none;border:none;font-size:14px;color:var(--text-light);cursor:pointer;padding:12px 0 0;display:flex;align-items:center;gap:4px}
+  .result-intro{text-align:center;margin-bottom:20px}
+  .result-intro-label{font-size:11px;color:var(--text-light);letter-spacing:.07em;text-transform:uppercase;margin-bottom:4px}
+  .result-client{font-size:18px;font-weight:700;color:var(--brown);margin-bottom:2px}
+  .result-meta{font-size:13px;color:var(--text-light)}
+  .result-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+  .result-card{background:var(--white);border-radius:var(--radius-sm);padding:14px}
+  .result-card-label{font-size:11px;color:var(--text-light);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+  .result-card-value{font-size:15px;font-weight:700;color:var(--brown)}
+  .tier-cards{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+  .tier-card{background:var(--white);border-radius:var(--radius);border:2px solid var(--stone-mid);padding:16px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all .15s}
+  .tier-card.featured{border-color:var(--green);background:var(--green-pale)}
+  .tier-card.client-selected{border-color:var(--brown);background:var(--brown-pale)}
+  .tier-bars{display:flex;gap:3px;flex-shrink:0}
+  .tier-bar{width:5px;height:26px;border-radius:3px;background:var(--stone-mid)}
+  .tier-bar.lit{background:var(--green)}
+  .tier-card.client-selected .tier-bar.lit{background:var(--brown)}
+  .tier-info{flex:1}
+  .tier-name{font-size:14px;font-weight:700;color:var(--text)}
+  .tier-card.featured .tier-name,.tier-card.client-selected .tier-name{color:var(--brown)}
+  .tier-desc{font-size:11px;color:var(--text-light);margin-top:1px}
+  .tier-card.featured .tier-desc{color:var(--green-dark)}
+  .tier-amounts{text-align:right;flex-shrink:0}
+  .tier-range{font-size:17px;font-weight:800;color:var(--brown);white-space:nowrap}
+  .tier-psm{font-size:11px;color:var(--text-light);margin-top:2px}
+  .tier-selected-badge{font-size:10px;font-weight:600;background:var(--brown);color:var(--white);padding:2px 8px;border-radius:10px;margin-top:4px;display:none}
+  .tier-selected-badge.show{display:inline-block}
+  .finish-prompt{font-size:13px;color:var(--text-light);text-align:center;margin-bottom:12px;font-style:italic}
+  .status-message{padding:12px 14px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:16px;display:none}
+  .status-message.success{background:var(--green-pale);color:var(--green-dark);border:1px solid var(--green);display:block}
+  .status-message.error{background:var(--danger-pale);color:var(--danger);border:1px solid var(--danger);display:block}
+  .status-message.loading{background:var(--brown-pale);color:var(--brown);border:1px solid var(--stone-mid);display:block}
+  .brand-motif{display:flex;gap:5px;justify-content:center;margin:20px 0 8px}
+  .brand-sq{width:10px;height:10px;background:var(--green);border-radius:2px}
+  .disclaimer{font-size:11px;color:var(--text-light);line-height:1.5;margin:12px 0;font-style:italic}
+  .action-btns{display:flex;flex-direction:column;gap:10px}
+  .action-primary{width:100%;padding:15px;background:var(--brown);color:var(--white);border:none;border-radius:var(--radius);font-size:15px;font-weight:600;cursor:pointer;transition:background .15s}
+  .action-primary:active{transform:scale(.98)}
+  .action-secondary{width:100%;padding:15px;background:var(--white);color:var(--brown);border:2px solid var(--brown);border-radius:var(--radius);font-size:15px;font-weight:600;cursor:pointer;transition:all .15s}
+  .action-secondary:active{transform:scale(.98)}
+</style>
+</head>
+<body>
+<header style="background:rgba(60,36,21,0.15);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;min-height:70px;border-bottom:1px solid #e5e0d6">
+  <div style="display:flex;align-items:center;gap:10px">
+    <div style="display:flex;gap:3px">
+      <div style="width:8px;height:8px;background:#6ba542;border-radius:1px"></div>
+      <div style="width:8px;height:8px;background:#6ba542;border-radius:1px"></div>
+      <div style="width:8px;height:8px;background:#6ba542;border-radius:1px"></div>
+    </div>
+    <div style="font-size:16px;font-weight:700;color:#3c2415">LEVANT OUTDOORS</div>
+  </div>
+  <div style="font-size:10px;color:#6ba542;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;font-weight:600">Estimator</div>
+</header>
+
+<div class="container">
+  <!-- Step 0: Choose Mode -->
+  <div id="step0" class="step active">
+    <div class="step-indicator">
+      <div class="step-dot active"></div>
+      <span class="step-label">Lead type</span>
+    </div>
+    <div class="question">New or existing client?</div>
+    <div class="question-sub">Choose how we'll set up this estimate</div>
+    <div class="mode-grid">
+      <button class="mode-btn new" onclick="setMode('new')">
+        <div class="mode-icon">☎️</div>
+        <div class="mode-title">Phone Inquiry</div>
+        <div class="mode-desc">New prospect calling in</div>
+      </button>
+      <button class="mode-btn existing" onclick="setMode('existing')">
+        <div class="mode-icon">📍</div>
+        <div class="mode-title">Site Visit</div>
+        <div class="mode-desc">Existing client on-site</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Step 1a: New Lead Details -->
+  <div id="step1a" class="step">
+    <div class="step-indicator">
+      <div class="step-dot done"></div>
+      <div class="step-dot active"></div>
+      <span class="step-label">Client details</span>
+    </div>
+    <div class="question">Client contact details</div>
+    <div class="question-sub">We'll use this to follow up with a formal quote</div>
+    <div class="field-group">
+      <div class="field-label">First Name</div>
+      <input class="field-input" id="newFirstName" type="text" placeholder="John">
+    </div>
+    <div class="field-group">
+      <div class="field-label">Last Name</div>
+      <input class="field-input" id="newLastName" type="text" placeholder="Smith">
+    </div>
+    <div class="field-group">
+      <div class="field-label">Phone</div>
+      <input class="field-input" id="newPhone" type="tel" placeholder="+61 2 1234 5678">
+    </div>
+    <div class="field-group">
+      <div class="field-label">Email</div>
+      <input class="field-input" id="newEmail" type="email" placeholder="john@example.com">
+    </div>
+    <div class="field-group">
+      <div class="field-label">Address</div>
+      <input class="field-input" id="newAddress" type="text" placeholder="123 Main St, City">
+    </div>
+    <button class="next-btn" onclick="goStep(2)">Continue</button>
+    <button class="back-btn" onclick="goStep(0)">← Back</button>
+  </div>
+
+  <!-- Step 1b: Search Existing Lead -->
+  <div id="step1b" class="step">
+    <div class="step-indicator">
+      <div class="step-dot done"></div>
+      <div class="step-dot active"></div>
+      <span class="step-label">Find client</span>
+    </div>
+    <div class="question">Find existing client</div>
+    <div class="question-sub">Search by name, email, or phone</div>
+    <div class="search-wrap">
+      <input class="search-input" id="searchInput" type="text" placeholder="Search...">
+    </div>
+    <button class="search-btn" onclick="searchLeads()">Search</button>
+    <div id="selectedLeadCard" class="selected-lead-card">
+      <div class="selected-lead-name" id="selectedLeadName"></div>
+      <div class="selected-lead-detail" id="selectedLeadDetail"></div>
+      <button class="change-lead" onclick="clearSelection()">Change</button>
+    </div>
+    <div id="searchResults" class="search-results" style="display:none;"></div>
+    <button id="nextBtn1b" class="next-btn" disabled onclick="goStep(2)">Continue</button>
+    <button class="back-btn" onclick="goStep(0)">← Back</button>
+  </div>
+
+  <!-- Step 2: Area Size -->
+  <div id="step2" class="step">
+    <div class="step-indicator">
+      <div class="step-dot done"></div>
+      <div class="step-dot done"></div>
+      <div class="step-dot active"></div>
+      <span class="step-label">Area size</span>
+    </div>
+    <div class="question">What's the outdoor area?</div>
+    <div class="question-sub">Approximate size in square metres</div>
+    <div class="area-input-wrap">
+      <input class="area-input" id="areaInput" type="number" placeholder="0" min="0" oninput="validateArea()">
+      <div class="area-unit">m²</div>
+    </div>
+    <div class="area-presets">
+      <button class="preset-btn" onclick="selectArea(50)"><span>50</span><span class="preset-label">Small</span></button>
+      <button class="preset-btn" onclick="selectArea(100)"><span>100</span><span class="preset-label">Std</span></button>
+      <button class="preset-btn" onclick="selectArea(150)"><span>150</span><span class="preset-label">Med</span></button>
+      <button class="preset-btn" onclick="selectArea(200)"><span>200</span><span class="preset-label">Lg</span></button>
+      <button class="preset-btn" onclick="selectArea(250)"><span>250</span><span class="preset-label">XL</span></button>
+    </div>
+    <button id="nextBtn2" class="next-btn" disabled onclick="goStep(3)">Next</button>
+    <button class="back-btn" onclick="goBack()">← Back</button>
+  </div>
+
+  <!-- Step 3: Categories -->
+  <div id="step3" class="step">
+    <div class="step-indicator">
+      <div class="step-dot done"></div>
+      <div class="step-dot done"></div>
+      <div class="step-dot done"></div>
+      <div class="step-dot active"></div>
+      <span class="step-label">Scope</span>
+    </div>
+    <div class="question">What work is needed?</div>
+    <div class="question-sub">Select all that apply</div>
+    <div class="cat-count-note">Selected: <span id="catCount">0</span> categories</div>
+    <div id="catGrid" class="cat-grid"></div>
+    <button id="nextBtn3" class="next-btn" disabled onclick="calculateEstimate()">Calculate estimate</button>
+    <button class="back-btn" onclick="goStep(2)">← Back</button>
+  </div>
+
+  <!-- Step 4: Results -->
+  <div id="step4" class="step">
+    <div class="result-intro">
+      <div class="result-intro-label">Indicative project estimate</div>
+      <div id="rClient" class="result-client"></div>
+      <div id="rMeta" class="result-meta"></div>
+    </div>
+    <div class="result-cards">
+      <div class="result-card">
+        <div class="result-card-label">Outdoor area</div>
+        <div id="rArea" class="result-card-value">—</div>
+      </div>
+      <div class="result-card">
+        <div class="result-card-label">Scope</div>
+        <div id="rCats" class="result-card-value">—</div>
+      </div>
+    </div>
+    <p class="finish-prompt">Which tier suits your budget?</p>
+    <div id="tierCards" class="tier-cards"></div>
+    <div id="statusMessage" class="status-message"></div>
+    <div class="brand-motif">
+      <div class="brand-sq"></div>
+      <div class="brand-sq"></div>
+      <div class="brand-sq"></div>
+    </div>
+    <p class="disclaimer">All figures GST inclusive. Indicative estimate only. Actual cost depends on site conditions, access, materials, and final scope. A formal quote will follow site inspection.</p>
+    <div class="action-btns">
+      <button class="action-primary" onclick="startOver()">New estimate</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// State
+var mode = null;
+var selectedCatIds = {};
+var area = 0;
+var leadId = null;
+var leadName = '';
+var selectedTier = null;
+
+// Category data (will be populated from Scope Categories)
+var categories = {};
+var rates = {};
+
+// Pricing tiers config
+var tiers = {
+  standard: { key: 'standard', name: 'Standard', mult: 0.78, bars: 1 },
+  mid: { key: 'mid', name: 'Mid-range', mult: 1.0, bars: 2, featured: true },
+  premium: { key: 'premium', name: 'Premium', mult: 1.35, bars: 3 }
+};
+
+// Initialize widget
+function init() {
+  loadCategories();
+  renderCategoryGrid();
+}
+
+function loadCategories() {
+  // Mock category data — in production, this comes from Creator form
+  var mockCats = [
+    { id: 'paving', name: 'Paving', rate: 278, img: '' },
+    { id: 'retaining', name: 'Retaining Walls', rate: 330, img: '' },
+    { id: 'turf', name: 'Turf', rate: 98, img: '' },
+    { id: 'beds', name: 'Garden Beds', rate: 135, img: '' },
+    { id: 'planting', name: 'Planting', rate: 82, img: '' },
+    { id: 'earthworks', name: 'Earthworks', rate: 112, img: '' },
+    { id: 'pool', name: 'Pool Surrounds', rate: 480, img: '' },
+    { id: 'subcon', name: 'Subcontractors', rate: 165, img: '' },
+    { id: 'edging', name: 'Garden Edging', rate: 68, img: '' },
+    { id: 'irrigation', name: 'Irrigation', rate: 82, img: '' },
+    { id: 'restricted', name: 'Restricted Access', rate: 15, img: '' }
+  ];
+  
+  for (var i = 0; i < mockCats.length; i++) {
+    var c = mockCats[i];
+    categories[c.id] = c;
+    rates[c.id] = c.rate;
+  }
+}
+
+function renderCategoryGrid() {
+  var html = '';
+  var keys = Object.keys(categories);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    var c = categories[k];
+    html += '<button class="cat-btn" onclick="toggleCat(\'' + k + '\')" id="cat_' + k + '">' +
+      '<div class="cat-img" style="background-image:url(' + (c.img || '') + ');"></div>' +
+      '<div class="cat-footer">' +
+        '<div class="cat-name">' + c.name + '</div>' +
+        '<div class="cat-check"><div class="cat-check-inner"></div></div>' +
+      '</div>' +
+    '</button>';
+  }
+  document.getElementById('catGrid').innerHTML = html;
+}
+
+function setMode(m) {
+  mode = m;
+  if (m === 'new') goStep(1);
+  else goStep(1);
+  // Note: actual step navigation would be 1a or 1b, but simplified here
+}
+
+function goStep(n) {
+  var steps = ['step0', 'step1a', 'step1b', 'step2', 'step3', 'step4'];
+  for (var i = 0; i < steps.length; i++) {
+    var el = document.getElementById(steps[i]);
+    if (el) el.classList.remove('active');
+  }
+  var target = document.getElementById(steps[n]);
+  if (target) target.classList.add('active');
+}
+
+function goBack() {
+  if (mode === 'new') goStep(1);
+  else goStep(1);
+}
+
+function validateArea() {
+  var val = parseFloat(document.getElementById('areaInput').value) || 0;
+  area = val;
+  document.getElementById('nextBtn2').disabled = (area <= 0);
+}
+
+function selectArea(a) {
+  area = a;
+  document.getElementById('areaInput').value = a;
+  var btns = document.querySelectorAll('.preset-btn');
+  for (var i = 0; i < btns.length; i++) btns[i].classList.remove('selected');
+  event.target.closest('.preset-btn').classList.add('selected');
+  document.getElementById('nextBtn2').disabled = false;
+}
+
+function toggleCat(id) {
+  if (selectedCatIds[id]) {
+    delete selectedCatIds[id];
+  } else {
+    selectedCatIds[id] = true;
+  }
+  
+  var btn = document.getElementById('cat_' + id);
+  if (btn) btn.classList.toggle('selected');
+  
+  var count = Object.keys(selectedCatIds).length;
+  document.getElementById('catCount').textContent = count;
+  document.getElementById('nextBtn3').disabled = (count === 0);
+}
+
+function searchLeads() {
+  var query = document.getElementById('searchInput').value.trim();
+  if (!query) return;
+  
+  // Mock search — in production, this calls Creator Deluge CRM integration
+  var mockLeads = [
+    { id: '1', name: 'John Smith', email: 'john@example.com', phone: '02 1234 5678' },
+    { id: '2', name: 'Jane Doe', email: 'jane@example.com', phone: '02 8765 4321' }
+  ];
+  
+  var results = mockLeads.filter(function(l) {
+    return l.name.toLowerCase().includes(query.toLowerCase()) ||
+           l.email.toLowerCase().includes(query.toLowerCase()) ||
+           l.phone.includes(query);
+  });
+  
+  var html = '';
+  if (results.length === 0) {
+    html = '<div class="search-empty">No leads found. Try a different search.</div>';
+  } else {
+    for (var i = 0; i < results.length; i++) {
+      var l = results[i];
+      html += '<div class="search-result-item" onclick="selectLead(\'' + l.id + '\', \'' + l.name + '\')">' +
+        '<div class="search-result-name">' + l.name + '</div>' +
+        '<div class="search-result-detail">' + l.email + '</div>' +
+      '</div>';
+    }
+  }
+  document.getElementById('searchResults').innerHTML = html;
+  document.getElementById('searchResults').style.display = 'block';
+}
+
+function selectLead(id, name) {
+  leadId = id;
+  leadName = name;
+  document.getElementById('selectedLeadCard').style.display = 'block';
+  document.getElementById('selectedLeadName').textContent = name;
+  document.getElementById('selectedLeadDetail').textContent = 'Lead ID: ' + id;
+  document.getElementById('searchResults').style.display = 'none';
+  document.getElementById('nextBtn1b').disabled = false;
+}
+
+function clearSelection() {
+  leadId = null;
+  leadName = '';
+  document.getElementById('selectedLeadCard').style.display = 'none';
+  document.getElementById('nextBtn1b').disabled = true;
+}
+
+function calculateEstimate() {
+  if (area <= 0 || Object.keys(selectedCatIds).length === 0) return;
+  
+  // Calculate using the formula
+  var selectedCats = Object.keys(selectedCatIds);
+  var nonRestrictedRates = [];
+  var restrictedRate = 0;
+  
+  for (var i = 0; i < selectedCats.length; i++) {
+    var catId = selectedCats[i];
+    var cat = categories[catId];
+    if (catId === 'restricted') {
+      restrictedRate = rates[catId];
+    } else {
+      nonRestrictedRates.push(rates[catId]);
+    }
+  }
+  
+  var blendedRate = nonRestrictedRates.length > 0 ? 
+    nonRestrictedRates.reduce(function(a,b){return a+b;}) / nonRestrictedRates.length : 0;
+  
+  var categoryCount = nonRestrictedRates.length;
+  var scopeMult = 1.0 + ((categoryCount - 1) * 0.08);
+  if (scopeMult > 1.5) scopeMult = 1.5;
+  
+  var effectiveRate = blendedRate + restrictedRate;
+  var midBase = area * effectiveRate * scopeMult * 1.1; // GST
+  
+  // Store results globally for tier display
+  window.estimateResults = {
+    standard: Math.round(midBase * 0.78),
+    mid: Math.round(midBase * 1.0),
+    premium: Math.round(midBase * 1.35),
+    area: area,
+    cats: selectedCats.map(function(id) { return categories[id].name; }).join(', ')
+  };
+  
+  displayResults();
+  goStep(4);
+}
+
+function displayResults() {
+  var res = window.estimateResults;
+  document.getElementById('rClient').textContent = leadName || 'Prospect';
+  document.getElementById('rMeta').textContent = new Date().toLocaleDateString('en-AU');
+  document.getElementById('rArea').textContent = res.area + ' m²';
+  document.getElementById('rCats').textContent = res.cats.split(', ').length + ' items';
+  
+  var html = '';
+  var tierKeys = ['standard', 'mid', 'premium'];
+  for (var i = 0; i < tierKeys.length; i++) {
+    var k = tierKeys[i];
+    var t = tiers[k];
+    var price = res[k];
+    var bars = '';
+    for (var j = 0; j < 3; j++) {
+      bars += '<div class="tier-bar' + (j < t.bars ? ' lit' : '') + '"></div>';
+    }
+    var fmt = '$' + price.toLocaleString('en-AU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    html += '<div class="tier-card' + (t.featured ? ' featured' : '') + '" onclick="selectTier(\'' + k + '\', \'' + fmt + '\')" id="tier_' + k + '">' +
+      '<div class="tier-bars">' + bars + '</div>' +
+      '<div class="tier-info">' +
+        '<div class="tier-name">' + t.name + '</div>' +
+        '<div class="tier-desc">' + (k === 'standard' ? 'Entry level' : k === 'mid' ? 'Recommended' : 'Premium finishes') + '</div>' +
+      '</div>' +
+      '<div class="tier-amounts">' +
+        '<div class="tier-range">' + fmt + '</div>' +
+        '<div class="tier-psm">$' + (price / res.area).toFixed(0) + '/m²</div>' +
+        '<div class="tier-selected-badge" id="badge_' + k + '">✓ Selected</div>' +
+      '</div>' +
+    '</div>';
+  }
+  document.getElementById('tierCards').innerHTML = html;
+}
+
+function selectTier(k, fmt) {
+  // Clear previous selections
+  for (var t in tiers) {
+    var card = document.getElementById('tier_' + t);
+    var badge = document.getElementById('badge_' + t);
+    if (card) card.classList.remove('client-selected');
+    if (badge) badge.classList.remove('show');
+  }
+  
+  // Mark selected
+  selectedTier = k;
+  var selCard = document.getElementById('tier_' + k);
+  var selBadge = document.getElementById('badge_' + k);
+  if (selCard) selCard.classList.add('client-selected');
+  if (selBadge) selBadge.classList.add('show');
+  
+  saveEstimate(k, fmt);
+}
+
+function saveEstimate(tier, tierPrice) {
+  // In production, this calls Creator Deluge to save Estimate record
+  var statusEl = document.getElementById('statusMessage');
+  statusEl.className = 'status-message loading';
+  statusEl.textContent = 'Saving estimate...';
+  
+  // Mock save — simulate delay
+  setTimeout(function() {
+    statusEl.className = 'status-message success';
+    statusEl.textContent = '✓ Estimate saved for ' + leadName;
+  }, 500);
+}
+
+function startOver() {
+  selectedCatIds = {};
+  area = 0;
+  leadId = null;
+  leadName = '';
+  selectedTier = null;
+  document.getElementById('areaInput').value = '';
+  var btns = document.querySelectorAll('.preset-btn, .cat-btn');
+  for (var i = 0; i < btns.length; i++) btns[i].classList.remove('selected');
+  goStep(0);
+}
+
+// Initialize on load
+init();
+</script>
+</body>
+</html>
